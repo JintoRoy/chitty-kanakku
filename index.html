@@ -1,0 +1,1060 @@
+<!doctype html><html><head><meta charset=utf8><meta name=viewport content="width=device-width,initial-scale=1,viewport-fit=cover"><style>:root{color-scheme:light;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}html{scroll-padding-top:env(safe-area-inset-top,0px)}body{margin:0;padding:0;font:14px -apple-system,BlinkMacSystemFont,sans-serif;background:#fff;color:#000}img{max-width:100%}[hidden]:not([hidden=until-found i]){display:none!important}</style></head><body>
+<title>ചിട്ടി കണക്ക് | Chitty Accounts</title>
+<meta name="theme-color" content="#116149">
+<meta name="description" content="ചിട്ടി ഗ്രൂപ്പിന്റെ നിക്ഷേപം, ലോൺ, തിരിച്ചടവ് എന്നിവ രേഖപ്പെടുത്താനുള്ള ആപ്പ്.">
+<link rel="manifest" href="manifest.webmanifest">
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="./supabase-config.js"></script>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Noto+Sans+Malayalam:wght@400;500;600;700&display=swap">
+<style>
+/* Design plan: a phone-first ledger for a village savings group.
+   Layout: one 640px column, sticky header, four-tab bar fixed at the bottom, detail screens push over the page.
+   Color: cool green-grey ground, one deep green accent, amber for money still owed, red only for deletion and withdrawals. */
+:root{
+  --bg:#EEF4F0; --surface:#FFFFFF; --surface-2:#E4EEE8; --fg:#10251B; --muted:#53695D; --line:#D3E1D8;
+  --accent:#116149; --accent-fg:#FFFFFF; --accent-soft:#DCEEE6;
+  --warn:#8F5600; --warn-soft:#F9E8C8; --bad:#B3261E; --bad-soft:#F9DAD7;
+  --font:Inter,"Noto Sans Malayalam",system-ui,-apple-system,"Segoe UI",sans-serif;
+  --radius:18px;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0E1613; --surface:#16211C; --surface-2:#1D2B25; --fg:#E7F0EB; --muted:#93A69B; --line:#27382F;
+    --accent:#46B991; --accent-fg:#06231A; --accent-soft:#1B3A2E;
+    --warn:#E8AD5A; --warn-soft:#3A2D14; --bad:#F29088; --bad-soft:#3E1D1A;
+    color-scheme:dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0E1613; --surface:#16211C; --surface-2:#1D2B25; --fg:#E7F0EB; --muted:#93A69B; --line:#27382F;
+  --accent:#46B991; --accent-fg:#06231A; --accent-soft:#1B3A2E;
+  --warn:#E8AD5A; --warn-soft:#3A2D14; --bad:#F29088; --bad-soft:#3E1D1A;
+  color-scheme:dark;
+}
+*{box-sizing:border-box}
+html{-webkit-text-size-adjust:100%}
+body{
+  background:radial-gradient(ellipse at 50% -18%,rgba(17,97,73,.12),transparent 48%),var(--bg); color:var(--fg); font:400 16px/1.55 var(--font);
+  padding-block:0;
+  padding-left:max(16px,env(safe-area-inset-left,0px));
+  padding-right:max(16px,env(safe-area-inset-right,0px));
+}
+body::before{content:"";position:fixed;inset:0 0 auto;height:env(safe-area-inset-top,0px);background:var(--bg);z-index:40}
+button{font-family:inherit}
+.wrap{max-width:720px;margin:0 auto;padding-bottom:104px}
+
+/* header */
+.top{position:sticky;top:env(safe-area-inset-top,0px);z-index:20;background:var(--bg);display:flex;align-items:center;justify-content:space-between;gap:8px;padding:13px 0;border-bottom:1px solid var(--line);backdrop-filter:blur(14px)}
+.brand{min-width:0;flex:1}
+.brand h1{font-size:18px;font-weight:700;margin:0;line-height:1.3;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tools{display:flex;align-items:center;gap:6px;flex:none}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:999px;background:var(--surface);padding:2px}
+.seg button{border:0;background:transparent;color:var(--muted);font:600 13px/1 var(--font);padding:8px 10px;border-radius:999px;min-height:32px;cursor:pointer}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-fg)}
+.icon-btn{width:40px;height:40px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:var(--fg);display:grid;place-items:center;cursor:pointer;padding:0;flex:none}
+.icon-btn svg{width:20px;height:20px}
+
+/* tab bar */
+.tabs{position:fixed;left:0;right:0;bottom:0;z-index:20;background:color-mix(in srgb,var(--surface) 92%,transparent);backdrop-filter:blur(16px);border-top:1px solid var(--line);padding-top:8px;padding-bottom:calc(6px + env(safe-area-inset-bottom,0px));padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.tabs-in{max-width:640px;margin:0 auto;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:4px}
+.tab{border:0;background:transparent;color:var(--muted);display:flex;flex-direction:column;align-items:center;gap:2px;padding:6px 2px;border-radius:10px;font:600 12px/1.25 var(--font);min-height:52px;cursor:pointer;min-width:0}
+.tab svg{width:22px;height:22px}
+.tab[aria-current="page"]{color:var(--accent);background:var(--accent-soft)}
+
+/* pushed screens */
+.sheet{position:fixed;inset:0;z-index:30;background:var(--bg);overflow-y:auto;overscroll-behavior:contain;padding-top:env(safe-area-inset-top,0px);padding-left:max(16px,env(safe-area-inset-left,0px));padding-right:max(16px,env(safe-area-inset-right,0px))}
+.sheet-in{max-width:640px;margin:0 auto;padding-bottom:calc(40px + env(safe-area-inset-bottom,0px))}
+.sheet-top{position:sticky;top:0;z-index:2;background:var(--bg);display:flex;align-items:center;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}
+.sheet-top h2{font-size:18px;margin:0;font-weight:700;flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+
+/* layout pieces */
+.stack{display:flex;flex-direction:column;gap:14px;padding-top:14px}
+.banners{display:flex;flex-direction:column;gap:8px;padding-top:12px}
+.banner{background:var(--warn-soft);color:var(--warn);border-radius:10px;padding:10px 12px;font-size:14px}
+.card{background:var(--surface);border:1px solid var(--line);border-radius:var(--radius);padding:16px;box-shadow:0 5px 18px rgba(16,55,37,.035)}
+.card.list{padding-top:2px;padding-bottom:2px}
+.sec{font-size:14px;font-weight:600;color:var(--muted);margin:6px 2px -4px}
+.h{font-size:18px;margin:0 0 6px;font-weight:700}
+.grid2{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.two{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.bar{display:flex;align-items:center;gap:8px}
+.bar .in{flex:1;min-width:0}
+.split{display:flex;align-items:center;justify-content:space-between;gap:12px;padding-top:10px}
+.hero{background:linear-gradient(135deg,#0D5942,#218363);color:#fff;border-radius:22px;padding:22px;box-shadow:0 12px 28px rgba(17,97,73,.18)}
+.hero .lbl{font-size:14px;opacity:.92}
+.hero .big{font-size:34px;font-weight:700;line-height:1.2;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.hero .hint{font-size:12px;opacity:.88;margin-top:6px}
+.stat{background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:15px;min-width:0;box-shadow:0 4px 14px rgba(16,55,37,.03)}
+.stat .lbl{font-size:13px;color:var(--muted)}
+.stat .val{font-size:20px;font-weight:700;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.stat.warn .val{color:var(--warn)}
+.kv{display:flex;justify-content:space-between;gap:12px;padding:8px 0;border-bottom:1px solid var(--line)}
+.kv:last-child{border-bottom:0}
+.kv span:first-child{color:var(--muted)}
+.kv span:last-child{font-weight:600;font-variant-numeric:tabular-nums;text-align:right}
+
+/* rows */
+.row{display:flex;align-items:center;gap:12px;padding:12px 0;border:0;border-bottom:1px solid var(--line);min-width:0;width:100%;text-align:left;background:transparent;color:inherit;font:inherit}
+.row:last-child{border-bottom:0}
+button.row{cursor:pointer}
+.av{width:38px;height:38px;border-radius:50%;background:var(--accent-soft);color:var(--accent);display:grid;place-items:center;font-weight:700;flex:none}
+.grow{flex:1;min-width:0}
+.t1{font-weight:600;overflow-wrap:anywhere}
+.t2{font-size:13px;color:var(--muted);display:block}
+.amt{font-variant-numeric:tabular-nums;font-weight:600;text-align:right;white-space:nowrap}
+.pos{color:var(--accent)}
+.neg{color:var(--bad)}
+.owe{color:var(--warn)}
+.pad{padding:14px 0}
+.chip{display:inline-block;font-size:12px;font-weight:600;padding:2px 8px;border-radius:999px;background:var(--surface-2);color:var(--muted);white-space:nowrap}
+.chip.ok{background:var(--accent-soft);color:var(--accent)}
+.chip.warn{background:var(--warn-soft);color:var(--warn)}
+
+/* controls */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;min-height:46px;padding:0 16px;border-radius:14px;border:1px solid var(--line);background:var(--surface);color:var(--fg);font:600 16px/1.2 var(--font);cursor:pointer;text-align:center}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}
+.btn.danger{color:var(--bad);border-color:var(--bad)}
+.btn.block{width:100%}
+.btn.small{min-height:36px;padding:0 12px;font-size:14px}
+.btn:disabled{opacity:.5;cursor:default}
+.btn:focus-visible,.icon-btn:focus-visible,.tab:focus-visible,button.row:focus-visible,.seg button:focus-visible,.in:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.field{display:flex;flex-direction:column;gap:6px}
+.field label,.lab{font-size:14px;font-weight:600}
+.in{width:100%;min-height:46px;padding:10px 12px;border-radius:10px;border:1px solid var(--line);background:var(--surface);color:var(--fg);font:400 16px/1.3 var(--font)}
+textarea.in{min-height:150px;resize:vertical}
+.amt-in{width:112px;text-align:right;flex:none}
+.help{font-size:13px;color:var(--muted)}
+.err{font-size:14px;color:var(--bad);min-height:0}
+.check{display:flex;align-items:flex-start;gap:10px}
+.check input{width:22px;height:22px;accent-color:var(--accent);flex:none;margin-top:2px}
+.confirm{display:inline-flex;gap:8px;flex-wrap:wrap}
+.toast{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(84px + env(safe-area-inset-bottom,0px));z-index:50;background:var(--fg);color:var(--bg);padding:10px 16px;border-radius:999px;font-size:14px;max-width:calc(100% - 32px);text-align:center}
+@media (prefers-reduced-motion:no-preference){.sheet{animation:in .16s ease-out}@keyframes in{from{opacity:.4;transform:translateY(8px)}to{opacity:1;transform:none}}}
+
+.auth-wrap{max-width:440px;margin:7vh auto;padding:20px}.auth-card{background:var(--surface);border:1px solid var(--line);border-radius:22px;padding:24px;box-shadow:0 12px 36px rgba(10,40,25,.08)}.auth-card h2{margin:0 0 8px;font-size:24px}.auth-card .field{margin:16px 0}.auth-card input{width:100%}.auth-note{font-size:12px;color:var(--muted);line-height:1.6}.auth-actions{display:grid;gap:10px;margin-top:18px}.cloud-badge{font-size:11px;color:var(--accent);font-weight:700}
+</style>
+
+<div class="wrap">
+  <header class="top" id="top"></header>
+  <main id="main"></main>
+</div>
+<nav class="tabs" aria-label="Main"><div class="tabs-in" id="tabs"></div></nav>
+<div id="sheetHost"></div>
+<div id="toastHost" aria-live="polite"></div>
+
+<script>
+(function(){
+'use strict';
+
+/* ---------- text ---------- */
+var T={
+ml:{
+appName:'ചിട്ടി കണക്ക്',home:'ഹോം',members:'അംഗങ്ങൾ',deposits:'നിക്ഷേപം',loans:'ലോൺ',
+cash:'കയ്യിലുള്ള തുക',cashHint:'നിക്ഷേപം + പലിശ + തിരിച്ചടവ് − നൽകിയ ലോൺ',
+totalDeposits:'ആകെ നിക്ഷേപം',loanOut:'ലോൺ ബാക്കി',intCollected:'കിട്ടിയ പലിശ',intDue:'കിട്ടാനുള്ള പലിശ',
+recent:'സമീപകാല ഇടപാടുകൾ',noActivity:'ഇടപാടുകൾ ഒന്നുമില്ല',
+actAddDeposits:'ഈ ആഴ്ചത്തെ നിക്ഷേപം',actNewLoan:'പുതിയ ലോൺ',
+emptyTitle:'അംഗങ്ങളെ ചേർത്ത് തുടങ്ങാം',emptyBody:'എല്ലാവരുടെയും പേരുകൾ ഒരുമിച്ച് ചേർക്കാം. ഓരോ വരിയിലും ഒരു പേര്.',
+addMembersBulk:'പേരുകൾ ഒരുമിച്ച് ചേർക്കുക',trySample:'സാമ്പിൾ ഡാറ്റ ഉപയോഗിച്ച് നോക്കുക',
+bulkLabel:'ഓരോ വരിയിലും ഒരു പേര്',bulkHint:'ഫോൺ നമ്പർ വേണമെങ്കിൽ പേരിന് ശേഷം കോമ ഇട്ട് എഴുതാം. ഉദാ: സീത, 9847012345',
+addMember:'അംഗത്തെ ചേർക്കുക',editMember:'അംഗത്തെ എഡിറ്റ് ചെയ്യുക',name:'പേര്',phone:'ഫോൺ നമ്പർ',
+save:'സേവ് ചെയ്യുക',saved:'സേവ് ചെയ്തു',cancel:'വേണ്ട',delete:'ഡിലീറ്റ്',yesDelete:'അതെ, ഡിലീറ്റ് ചെയ്യുക',edit:'എഡിറ്റ്',back:'പിന്നോട്ട്',
+search:'പേര് തിരയുക',noMatch:'ആരെയും കണ്ടില്ല',date:'തീയതി',amount:'തുക',note:'കുറിപ്പ്',
+needName:'പേര് നൽകുക',needAmount:'തുക നൽകുക',needMember:'അംഗത്തെ തിരഞ്ഞെടുക്കുക',
+depositDate:'നിക്ഷേപ തീയതി',total:'ആകെ',fillLast:'കഴിഞ്ഞ തവണത്തെ തുകകൾ ഇടുക',saveDeposits:'നിക്ഷേപങ്ങൾ സേവ് ചെയ്യുക',
+depositsSaved:'{n} പേരുടെ നിക്ഷേപം ചേർത്തു',nothingEntered:'ഒരു തുകയും നൽകിയിട്ടില്ല',alreadyOn:'ഈ തീയതിയിൽ ₹{x} ചേർത്തിട്ടുണ്ട്',
+history:'നിക്ഷേപ ചരിത്രം',entries:'{n} എൻട്രി',withdrawal:'പിൻവലിക്കൽ',withdraw:'പണം പിൻവലിക്കുക',deposit:'നിക്ഷേപം',noDeposits:'നിക്ഷേപങ്ങൾ ഇല്ല',
+tooMuchOut:'പിൻവലിക്കുന്ന തുക നിക്ഷേപത്തെക്കാൾ കൂടുതലാണ്',day:'ദിവസത്തെ എൻട്രികൾ',
+borrower:'ലോൺ എടുക്കുന്ന ആൾ',loanAmount:'ലോൺ തുക',loanDate:'ലോൺ നൽകിയ തീയതി',newLoan:'പുതിയ ലോൺ',saveLoan:'ലോൺ സേവ് ചെയ്യുക',
+active:'നടക്കുന്നു',closed:'തീർന്നു',noLoans:'ലോൺ ഒന്നും ഇല്ല',activeCount:'{n} ലോൺ നടക്കുന്നു',
+principalLeft:'ബാക്കി മുതൽ',intSoFar:'ഇതുവരെയുള്ള പലിശ',intPaid:'അടച്ച പലിശ',monthsCharged:'{n} മാസത്തെ പലിശ',
+repay:'തിരിച്ചടവ് ചേർക്കുക',repayment:'തിരിച്ചടവ്',principalPart:'മുതൽ',interestPart:'പലിശ',given:'ലോൺ നൽകി',
+interestToday:'ഇന്നത്തെ കണക്ക് പ്രകാരം കിട്ടാനുള്ള പലിശ ₹{x}',repayTooMuch:'മുതൽ, ബാക്കിയുള്ള മുതലിനെക്കാൾ കൂടുതലാണ്',repayEmpty:'മുതലോ പലിശയോ നൽകുക',
+settings:'ക്രമീകരണങ്ങൾ',groupName:'ഗ്രൂപ്പിൻ്റെ പേര്',rate:'പലിശ നിരക്ക് (മാസം, 100 രൂപയ്ക്ക്)',
+partialMonth:'മാസം തികയുന്നതിന് മുമ്പും പലിശ കണക്കാക്കുക',partialHint:'ഓഫ് ആണെങ്കിൽ മാസം തികഞ്ഞ ശേഷം മാത്രം പലിശ ചേർക്കും',
+backup:'ബാക്കപ്പ്',dlBackup:'ബാക്കപ്പ് ഫയൽ എടുക്കുക',dlCsv:'Excel (CSV) ആയി എടുക്കുക',restore:'ബാക്കപ്പ് ഫയലിൽ നിന്ന് തിരികെ ചേർക്കുക',
+restored:'{n} എൻട്രി തിരികെ ചേർത്തു',restoreBad:'ഇത് ബാക്കപ്പ് ഫയൽ ആണെന്ന് തോന്നുന്നില്ല',saveFile:'ഫയലായി സേവ് ചെയ്യുക',
+storage:'ഡാറ്റ എവിടെയാണ്',storageLocal:'ഈ ഫോണിൽ മാത്രം',storageDb:'ഈ പേജിനൊപ്പം ഓൺലൈനിൽ',
+localBanner:'ഈ ഫോണിൽ മാത്രമാണ് ഡാറ്റ സൂക്ഷിക്കുന്നത്. ഇടയ്ക്കിടെ ബാക്കപ്പ് എടുക്കുക.',
+lsFail:'ഈ ബ്രൗസറിൽ ഡാറ്റ സൂക്ഷിക്കാൻ കഴിയുന്നില്ല. അടയ്ക്കുന്നതിന് മുമ്പ് ബാക്കപ്പ് എടുക്കുക.',
+slowBanner:'ഡാറ്റ ലഭിക്കാൻ താമസിക്കുന്നു. ഇൻ്റർനെറ്റ് പരിശോധിക്കുക.',saveFailed:'സേവ് ചെയ്യാൻ കഴിഞ്ഞില്ല',loading:'ലോഡ് ചെയ്യുന്നു…',
+statement:'സ്റ്റേറ്റ്മെൻ്റ്',copy:'കോപ്പി ചെയ്യുക',copied:'കോപ്പി ചെയ്തു',copyFail:'കോപ്പി ചെയ്യാൻ കഴിഞ്ഞില്ല. ടെക്സ്റ്റ് തിരഞ്ഞെടുത്ത് കോപ്പി ചെയ്യുക.',
+hasData:'ഇടപാടുകൾ ഉള്ളതിനാൽ ഡിലീറ്റ് ചെയ്യാൻ കഴിയില്ല',netDeposit:'അംഗത്തിൻ്റെ നിക്ഷേപം',
+sampleName:'സാമ്പിൾ',sampleBadge:'സാമ്പിൾ',delSample:'സാമ്പിൾ ഡാറ്റ ഒഴിവാക്കുക',sampleDeleted:'സാമ്പിൾ ഡാറ്റ ഒഴിവാക്കി',
+perMonth:'മാസം {r}%',showAll:'എല്ലാം കാണിക്കുക',asOf:'{d} വരെ',loanDeleteHint:'ലോണും അതിൻ്റെ തിരിച്ചടവുകളും ഡിലീറ്റ് ആകും',
+tAmt:'തുക',kindIn:'നിക്ഷേപം',csvType:'ഇനം',loanGiven:'ലോൺ നൽകി'
+},
+en:{
+appName:'Chitty Accounts',home:'Home',members:'Members',deposits:'Deposits',loans:'Loans',
+cash:'Cash in hand',cashHint:'Deposits + interest + repayments − loans given',
+totalDeposits:'Total deposits',loanOut:'Loans outstanding',intCollected:'Interest collected',intDue:'Interest due',
+recent:'Recent activity',noActivity:'No entries yet',
+actAddDeposits:"This week's deposits",actNewLoan:'New loan',
+emptyTitle:'Start by adding your members',emptyBody:'Add all the names in one go, one name per line.',
+addMembersBulk:'Add several members',trySample:'Try with sample data',
+bulkLabel:'One name per line',bulkHint:'To add a phone number, put it after a comma. Example: Seetha, 9847012345',
+addMember:'Add member',editMember:'Edit member',name:'Name',phone:'Phone number',
+save:'Save',saved:'Saved',cancel:'Cancel',delete:'Delete',yesDelete:'Yes, delete',edit:'Edit',back:'Back',
+search:'Search by name',noMatch:'No match',date:'Date',amount:'Amount',note:'Note',
+needName:'Enter a name',needAmount:'Enter an amount',needMember:'Choose a member',
+depositDate:'Deposit date',total:'Total',fillLast:'Fill last deposit amounts',saveDeposits:'Save deposits',
+depositsSaved:'Saved deposits for {n} members',nothingEntered:'No amount entered',alreadyOn:'Already added ₹{x} on this date',
+history:'Deposit history',entries:'{n} entries',withdrawal:'Withdrawal',withdraw:'Withdraw money',deposit:'Deposit',noDeposits:'No deposits yet',
+tooMuchOut:'Withdrawal is more than the member deposit',day:'Entries for the day',
+borrower:'Borrower',loanAmount:'Loan amount',loanDate:'Date given',newLoan:'New loan',saveLoan:'Save loan',
+active:'Active',closed:'Closed',noLoans:'No loans yet',activeCount:'{n} active loans',
+principalLeft:'Principal left',intSoFar:'Interest so far',intPaid:'Interest paid',monthsCharged:'{n} months charged',
+repay:'Record repayment',repayment:'Repayment',principalPart:'Principal',interestPart:'Interest',given:'Loan given',
+interestToday:'Interest due as of today: ₹{x}',repayTooMuch:'Principal is more than what is left',repayEmpty:'Enter principal or interest',
+settings:'Settings',groupName:'Group name',rate:'Interest rate (per month, per ₹100)',
+partialMonth:'Charge interest for a part of a month too',partialHint:'When off, interest is added only once a full month is completed',
+backup:'Backup',dlBackup:'Download backup file',dlCsv:'Export as Excel (CSV)',restore:'Restore from backup file',
+restored:'Restored {n} entries',restoreBad:'This does not look like a backup file',saveFile:'Save as file',
+storage:'Where the data is kept',storageLocal:'On this phone only',storageDb:'Online, with this page',
+localBanner:'Data is stored on this phone only. Download a backup now and then.',
+lsFail:"This browser can't store data. Download a backup before closing.",
+slowBanner:'Taking long to load data. Check the internet connection.',saveFailed:"Couldn't save",loading:'Loading…',
+statement:'Statement',copy:'Copy',copied:'Copied',copyFail:"Couldn't copy. Select the text and copy it.",
+hasData:"Can't delete: this member has entries",netDeposit:'Member deposit',
+sampleName:'Sample',sampleBadge:'Sample',delSample:'Remove sample data',sampleDeleted:'Sample data removed',
+perMonth:'{r}% per month',showAll:'Show all',asOf:'As of {d}',loanDeleteHint:'The loan and its repayments will be deleted',
+tAmt:'Amount',kindIn:'Deposit',csvType:'Type',loanGiven:'Loan given'
+}};
+
+/* ---------- helpers ---------- */
+function $(s,r){return (r||document).querySelector(s)}
+function esc(s){return String(s==null?'':s).replace(/[&<>"']/g,function(c){return {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]})}
+function lsGet(k){try{return localStorage.getItem(k)}catch(e){return null}}
+function lsSet(k,v){try{localStorage.setItem(k,v);return true}catch(e){return false}}
+function pad(n){return n<10?'0'+n:''+n}
+function fmtISO(d){return d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate())}
+function todayStr(){return fmtISO(new Date())}
+function parseD(s){var p=String(s).split('-').map(Number);return new Date(p[0],p[1]-1,p[2])}
+function addMonths(d,k){var t0=new Date(d.getFullYear(),d.getMonth()+k,1);var last=new Date(t0.getFullYear(),t0.getMonth()+1,0).getDate();return new Date(t0.getFullYear(),t0.getMonth(),Math.min(d.getDate(),last))}
+function newId(c){return c+Date.now().toString(36)+Math.random().toString(36).slice(2,6)}
+function initial(n){var a=Array.from(String(n||'?').trim());return a.length?a[0]:'?'}
+function round2(n){return Math.round((n+Number.EPSILON)*100)/100}
+
+var state={
+  lang:lsGet('ck.lang')||'ml',theme:lsGet('ck.theme'),tab:'home',sheets:[],
+  data:{m:{},d:{},l:{},r:{},s:{}},ready:false,mode:'local',slow:false,lsFail:false,
+  dep:{date:todayStr(),amounts:{}},q:'',confirm:null,toast:'',dl:null,showAllDep:false,dirty:false
+};
+var db=null;
+var sb=null, cloudUser=null, cryptoKey=null, authBusy=false;
+var COLN={m:'members',d:'deposits',l:'loans',r:'repayments',s:'settings'};
+var VIEW={member:1,loan:1,day:1};
+
+function t(k,v){
+  var s=(T[state.lang]&&T[state.lang][k])||T.en[k]||k;
+  if(v){for(var x in v){s=s.split('{'+x+'}').join(v[x])}}
+  return s;
+}
+function money(n){
+  n=round2(Number(n)||0);var neg=n<0;if(neg)n=-n;
+  return (neg?'−':'')+'₹'+n.toLocaleString('en-IN',{maximumFractionDigits:2});
+}
+function fmtDate(s){
+  try{return new Intl.DateTimeFormat(state.lang==='ml'?'ml-IN':'en-IN',{day:'numeric',month:'short',year:'numeric'}).format(parseD(s))}catch(e){return s}
+}
+function isDark(){
+  if(state.theme==='dark')return true;if(state.theme==='light')return false;
+  return !!(window.matchMedia&&window.matchMedia('(prefers-color-scheme: dark)').matches);
+}
+function applyTheme(){
+  var r=document.documentElement;
+  if(state.theme==='dark'||state.theme==='light')r.setAttribute('data-theme',state.theme);else r.removeAttribute('data-theme');
+}
+
+/* ---------- interest ---------- */
+function loanCalc(loan,reps,cfg,today){
+  var start=parseD(loan.date),rate=(Number(cfg.rate)||0)/100;
+  var rs=reps.map(function(r){return {d:parseD(r.date),p:Number(r.principal)||0,i:Number(r.interest)||0}});
+  var amount=Number(loan.amount)||0,accrued=0,months=0;
+  for(var k=1;k<=600;k++){
+    var ps=addMonths(start,k-1),pe=addMonths(start,k);
+    if(ps>=today)break;
+    var out=amount;rs.forEach(function(r){if(r.d<=ps)out-=r.p});
+    if(out<=0)break;
+    if(pe>today&&!cfg.partial)break;
+    accrued+=out*rate;months++;
+  }
+  var pPaid=0,iPaid=0;rs.forEach(function(r){pPaid+=r.p;iPaid+=r.i});
+  var outstanding=Math.max(0,round2(amount-pPaid));
+  accrued=round2(accrued);
+  var due=Math.max(0,round2(accrued-iPaid));
+  return {outstanding:outstanding,accrued:accrued,iPaid:round2(iPaid),pPaid:round2(pPaid),due:due,months:months,closed:outstanding<=0&&due<=0};
+}
+
+/* ---------- Supabase encrypted cloud storage ---------- */
+function supabaseConfig(){return window.CHITTY_SUPABASE_CONFIG||{url:'',anonKey:''}}
+function cloudConfigured(){var c=supabaseConfig();return !!(c.url&&c.anonKey&&!c.url.includes('YOUR-')&&!c.anonKey.includes('YOUR_')&&window.supabase&&window.supabase.createClient)}
+function authScreen(message){
+  var m=$('#main'); if(!m)return;
+  var c=supabaseConfig();
+  if(!cloudConfigured()){
+    m.innerHTML='<div class="auth-wrap"><div class="auth-card"><h2>☁️ ചിട്ടി കണക്ക് Cloud</h2><p>Supabase കണക്ഷൻ പൂർത്തിയാക്കേണ്ടതുണ്ട്.</p><p class="auth-note">supabase-config.js ഫയലിൽ Project URL, anon/publishable key ചേർത്തിട്ടില്ല. README-യിലെ നിർദ്ദേശങ്ങൾ പാലിക്കുക. Secret/service_role key ഒരിക്കലും ഇവിടെ ചേർക്കരുത്.</p></div></div>';return;
+  }
+  m.innerHTML='<div class="auth-wrap"><div class="auth-card"><div class="cloud-badge">SECURE CLOUD ACCOUNT</div><h2>ചിട്ടി കണക്ക്</h2><p class="help">നിങ്ങളുടെ അക്കൗണ്ടിൽ പ്രവേശിക്കുക. ഡാറ്റ ക്ലൗഡിൽ എൻക്രിപ്റ്റ് ചെയ്ത് സൂക്ഷിക്കും.</p>'+
+  '<form id="authForm" class="stack"><div class="field"><label for="authEmail">Email</label><input class="in" id="authEmail" name="email" type="email" required autocomplete="username"></div><div class="field"><label for="authPassword">Password (Encryption key)</label><input class="in" id="authPassword" name="password" type="password" required minlength="10" autocomplete="current-password"></div><div id="authError" class="err" role="alert">'+esc(message||'')+'</div><div class="auth-actions"><button class="btn primary block" type="submit" id="authLogin">Login</button><button class="btn block" type="button" id="authSignup">Create new account</button></div></form><p class="auth-note">ഈ പാസ്‌വേഡ് ഉപയോഗിച്ചാണ് ഡാറ്റ എൻക്രിപ്റ്റ് ചെയ്യുന്നത്. മറന്നാൽ പഴയ ഡാറ്റ വീണ്ടെടുക്കാൻ സാധിക്കില്ല. സുരക്ഷിതമായി സൂക്ഷിക്കുക.</p></div></div>';
+  $('#authForm').addEventListener('submit',async function(e){e.preventDefault();await doAuth('login')});
+  $('#authSignup').addEventListener('click',async function(){await doAuth('signup')});
+}
+async function deriveCryptoKey(password,userId){
+  var enc=new TextEncoder(),material=await crypto.subtle.importKey('raw',enc.encode(password),'PBKDF2',false,['deriveKey']);
+  return crypto.subtle.deriveKey({name:'PBKDF2',salt:enc.encode('chitty-kanakku-v1:'+userId),iterations:310000,hash:'SHA-256'},material,{name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+}
+function b64(bytes){var bin='';new Uint8Array(bytes).forEach(function(b){bin+=String.fromCharCode(b)});return btoa(bin)}
+function unb64(s){var bin=atob(s),a=new Uint8Array(bin.length);for(var i=0;i<bin.length;i++)a[i]=bin.charCodeAt(i);return a}
+async function encryptData(data){var iv=crypto.getRandomValues(new Uint8Array(12)),plain=new TextEncoder().encode(JSON.stringify(data));var cipher=await crypto.subtle.encrypt({name:'AES-GCM',iv:iv},cryptoKey,plain);return {v:1,iv:b64(iv),cipher:b64(cipher)}}
+async function decryptData(payload){var plain=await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(payload.iv)},cryptoKey,unb64(payload.cipher));return JSON.parse(new TextDecoder().decode(plain))}
+async function cloudSave(){
+  if(!sb||!cloudUser||!cryptoKey)throw new Error('Cloud session unavailable');
+  var encrypted=await encryptData(state.data);
+  var result=await sb.from('chitty_vault').upsert({user_id:cloudUser.id,payload:encrypted,updated_at:new Date().toISOString()},{onConflict:'user_id'});
+  if(result.error)throw result.error;
+}
+async function connectCloud(password){
+  var sessionResult=await sb.auth.getSession();if(sessionResult.error)throw sessionResult.error;
+  cloudUser=sessionResult.data.session&&sessionResult.data.session.user;
+  if(!cloudUser){authScreen();return}
+  cryptoKey=await deriveCryptoKey(password,cloudUser.id);
+  var q=await sb.from('chitty_vault').select('payload').eq('user_id',cloudUser.id).maybeSingle();
+  if(q.error)throw q.error;
+  if(q.data&&q.data.payload){
+    var recovered=await decryptData(q.data.payload);
+    ['m','d','l','r','s'].forEach(function(k){state.data[k]=recovered[k]||{}});
+  }else{
+    // Migrate any existing local IndexedDB ledger into the encrypted cloud vault.
+    try{await openLocalDB();var legacy=await idbGet();if(legacy)['m','d','l','r','s'].forEach(function(k){state.data[k]=legacy[k]||{}})}catch(e){}
+    await cloudSave();
+    // Once migration is safely in the encrypted vault, remove the old plaintext browser copy.
+    try{if(idb){var tx=idb.transaction('ledger','readwrite');tx.objectStore('ledger').delete('state')}localStorage.removeItem('ck.data')}catch(cleanErr){}
+  }
+  state.mode='supabase';state.ready=true;state.slow=false;render(true);
+}
+async function doAuth(which){
+  if(authBusy)return;authBusy=true;
+  var email=$('#authEmail').value.trim(),password=$('#authPassword').value,err=$('#authError');
+  if(password.length<10){err.textContent='കുറഞ്ഞത് 10 അക്ഷരമുള്ള ശക്തമായ പാസ്‌വേഡ് ഉപയോഗിക്കുക.';authBusy=false;return}
+  try{
+    var res=which==='signup'?await sb.auth.signUp({email:email,password:password}):await sb.auth.signInWithPassword({email:email,password:password});
+    if(res.error)throw res.error;
+    if(which==='signup'&&!res.data.session){err.textContent='Email confirmation ആവശ്യമാണ്. Email സ്ഥിരീകരിച്ച ശേഷം Login ചെയ്യുക.';authBusy=false;return}
+    await connectCloud(password);
+  }catch(e){err.textContent=(e&&e.message)||'Login പരാജയപ്പെട്ടു';}
+  authBusy=false;
+}
+async function signOutCloud(){if(sb)await sb.auth.signOut();cloudUser=null;cryptoKey=null;state.ready=false;state.data={m:{},d:{},l:{},r:{},s:{}};authScreen('നിങ്ങൾ Sign out ചെയ്തു.');}
+
+/* ---------- data ---------- */
+function getCfg(){return Object.assign({rate:0.5,partial:true,group:''},state.data.s.cfg||{})}
+function vals(c){return Object.keys(state.data[c]).map(function(id){return Object.assign({id:id},state.data[c][id])})}
+function cmpDesc(a,b){return a.date<b.date?1:a.date>b.date?-1:(b.createdAt||0)-(a.createdAt||0)}
+
+function compute(){
+  var cfg=getCfg(),today=parseD(todayStr());
+  var members=vals('m');
+  members.sort(function(a,b){return String(a.name).localeCompare(String(b.name),state.lang==='ml'?'ml':'en')});
+  var by={};
+  members.forEach(function(m){by[m.id]={m:m,dep:0,out:0,net:0,loanOut:0,intDue:0,lastAmt:0,deps:[],loans:[]}});
+  var deps=vals('d').sort(cmpDesc),reps=vals('r').sort(cmpDesc),loansRaw=vals('l').sort(cmpDesc);
+  var tDep=0,tOut=0,given=0,pRep=0,iCol=0,loanOut=0,iDue=0;
+  deps.forEach(function(d){
+    var a=Number(d.amount)||0;
+    if(d.kind==='out')tOut+=a;else tDep+=a;
+    var x=by[d.mid];
+    if(x){x.deps.push(d);if(d.kind==='out')x.out+=a;else{x.dep+=a;if(!x.lastAmt)x.lastAmt=a}}
+  });
+  var repBy={};
+  reps.forEach(function(r){(repBy[r.lid]=repBy[r.lid]||[]).push(r);pRep+=Number(r.principal)||0;iCol+=Number(r.interest)||0});
+  var loanRows=loansRaw.map(function(l){
+    var calc=loanCalc(l,repBy[l.id]||[],cfg,today);
+    given+=Number(l.amount)||0;loanOut+=calc.outstanding;iDue+=calc.due;
+    var x=by[l.mid];
+    var row={l:l,calc:calc,reps:repBy[l.id]||[],member:x?x.m:null};
+    if(x){x.loans.push(row);x.loanOut+=calc.outstanding;x.intDue+=calc.due}
+    return row;
+  });
+  members.forEach(function(m){var x=by[m.id];x.net=round2(x.dep-x.out);x.loanOut=round2(x.loanOut);x.intDue=round2(x.intDue)});
+  return {cfg:cfg,today:today,members:members,by:by,deps:deps,reps:reps,loanRows:loanRows,
+    tot:{dep:round2(tDep-tOut),loanOut:round2(loanOut),iCol:round2(iCol),iDue:round2(iDue),
+      cash:round2(tDep-tOut+iCol+pRep-given),active:loanRows.filter(function(r){return !r.calc.closed}).length}};
+}
+
+/* ---------- durable local storage (IndexedDB, with legacy migration) ---------- */
+var idb=null;
+function openLocalDB(){return new Promise(function(resolve,reject){
+  if(!('indexedDB' in window)){reject(new Error('IndexedDB unavailable'));return}
+  var req=indexedDB.open('ChittyKanakkuDB',1);
+  req.onupgradeneeded=function(){var d=req.result;if(!d.objectStoreNames.contains('ledger'))d.createObjectStore('ledger')};
+  req.onsuccess=function(){idb=req.result;resolve(idb)};req.onerror=function(){reject(req.error||new Error('IndexedDB open failed'))};
+})}
+function idbGet(){return new Promise(function(resolve,reject){var tx=idb.transaction('ledger','readonly'),r=tx.objectStore('ledger').get('state');r.onsuccess=function(){resolve(r.result||null)};r.onerror=function(){reject(r.error)}})}
+function idbSet(value){return new Promise(function(resolve,reject){var tx=idb.transaction('ledger','readwrite');tx.objectStore('ledger').put(value,'state');tx.oncomplete=function(){resolve(true)};tx.onerror=tx.onabort=function(){reject(tx.error||new Error('IndexedDB write failed'))}})}
+async function loadLocal(){
+  try{
+    await openLocalDB();var o=await idbGet();
+    if(!o){var legacy=lsGet('ck.data');if(legacy){o=JSON.parse(legacy);await idbSet(o)}}
+    if(o)['m','d','l','r','s'].forEach(function(c){state.data[c]=o[c]||{}});
+    state.lsFail=false;
+    try{if(navigator.storage&&navigator.storage.persist)await navigator.storage.persist()}catch(e){}
+  }catch(e){state.lsFail=true;try{console.error(e)}catch(x){}
+    /* Last-resort compatibility: retain the old localStorage data if IndexedDB is blocked. */
+    try{var raw=lsGet('ck.data');if(raw){var old=JSON.parse(raw);['m','d','l','r','s'].forEach(function(c){state.data[c]=old[c]||{}})}}catch(x){}
+  }
+  state.ready=true;
+}
+async function saveLocal(){
+  try{if(!idb)await openLocalDB();await idbSet(state.data);state.lsFail=false;return true}
+  catch(e){state.lsFail=true;try{console.error(e)}catch(x){}return false}
+}
+function fail(e){
+  try{console.error(e)}catch(x){}
+  toast(t('saveFailed')+(e&&e.code?' ('+e.code+')':''));
+  return false;
+}
+async function put(col,id,obj){
+  if(state.mode==='supabase'){var previous=state.data[col][id];state.data[col]=Object.assign({},state.data[col]);state.data[col][id]=obj;try{await cloudSave();return true}catch(e){if(previous===undefined)delete state.data[col][id];else state.data[col][id]=previous;return fail(e)}}
+  if(state.mode==='db'){
+    try{await db.collection(COLN[col]).doc(id).set(obj);return true}catch(e){return fail(e)}
+  }
+  state.data[col]=Object.assign({},state.data[col]);state.data[col][id]=obj;var saved=await saveLocal();if(!saved){delete state.data[col][id];return fail(new Error('Local database write failed'))}return true;
+}
+async function removeDoc(col,id){
+  if(state.mode==='supabase'){var oldCloud=state.data[col][id];state.data[col]=Object.assign({},state.data[col]);delete state.data[col][id];try{await cloudSave();return true}catch(e){state.data[col][id]=oldCloud;return fail(e)}}
+  if(state.mode==='db'){
+    try{await db.collection(COLN[col]).doc(id).delete();return true}catch(e){return fail(e)}
+  }
+  var old=state.data[col][id];state.data[col]=Object.assign({},state.data[col]);delete state.data[col][id];var saved=await saveLocal();if(!saved){state.data[col][id]=old;return fail(new Error('Local database write failed'))}return true;
+}
+function subscribeDb(slowT){
+  var pending=5;
+  Object.keys(COLN).forEach(function(col){
+    var first=true;
+    db.collection(COLN[col]).onSnapshot(function(snap){
+      var o={};snap.docs.forEach(function(d){o[d.id]=d.data()});
+      state.data[col]=o;
+      if(first){first=false;pending--;if(pending===0){state.ready=true;state.slow=false;clearTimeout(slowT)}}
+      render();
+    },function(err){try{console.error(err)}catch(x){}state.slow=true;render()});
+  });
+}
+
+/* ---------- icons ---------- */
+var ICON={
+home:'<path d="M3 11l9-8 9 8v9a1 1 0 0 1-1 1h-5v-6H9v6H4a1 1 0 0 1-1-1z"/>',
+users:'<circle cx="9" cy="8" r="3.2"/><path d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6"/><circle cx="17" cy="9" r="2.6"/><path d="M17 14c2.5 0 4.5 2 4.5 4.5"/>',
+wallet:'<path d="M3 7a2 2 0 0 1 2-2h13v4"/><path d="M3 7v11a2 2 0 0 0 2 2h14a1 1 0 0 0 1-1v-8a1 1 0 0 0-1-1H5a2 2 0 0 1-2-2z"/><circle cx="16" cy="14.5" r="1.2"/>',
+cash:'<rect x="2.5" y="6" width="19" height="12" rx="2"/><circle cx="12" cy="12" r="2.8"/><path d="M6 12h.01M18 12h.01"/>',
+sun:'<circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/>',
+moon:'<path d="M20 14.5A8 8 0 0 1 9.5 4 8 8 0 1 0 20 14.5z"/>',
+gear:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
+back:'<path d="M15 5l-7 7 7 7"/>',
+plus:'<path d="M12 5v14M5 12h14"/>'
+};
+function svg(n){return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+ICON[n]+'</svg>'}
+
+/* ---------- chrome ---------- */
+function renderChrome(){
+  var c=getCfg();
+  document.documentElement.lang=state.lang;
+  $('#top').innerHTML='<div class="brand"><h1>'+esc(c.group||t('appName'))+'</h1></div>'+
+    '<div class="tools"><div class="seg" role="group" aria-label="Language">'+
+    '<button data-a="lang" data-v="ml" aria-pressed="'+(state.lang==='ml')+'">മലയാളം</button>'+
+    '<button data-a="lang" data-v="en" aria-pressed="'+(state.lang==='en')+'">EN</button></div>'+
+    '<button class="icon-btn" data-a="theme" aria-label="Theme">'+svg(isDark()?'sun':'moon')+'</button>'+
+    '<button class="icon-btn" data-a="settings" aria-label="'+esc(t('settings'))+'">'+svg('gear')+'</button></div>';
+  var tabs=[['home','home'],['members','users'],['deposits','wallet'],['loans','cash']];
+  $('#tabs').innerHTML=tabs.map(function(x){
+    return '<button class="tab" data-a="tab" data-v="'+x[0]+'"'+(state.tab===x[0]?' aria-current="page"':'')+'>'+svg(x[1])+'<span>'+esc(t(x[0]))+'</span></button>';
+  }).join('');
+}
+
+function banner(s){return '<div class="banner" role="status">'+esc(s)+'</div>'}
+
+/* ---------- main views ---------- */
+function renderMain(){
+  var m=$('#main');
+  if(!state.ready){
+    m.innerHTML='<div class="stack"><div class="card help">'+esc(t('loading'))+'</div>'+(state.slow?banner(t('slowBanner')):'')+'</div>';
+    return;
+  }
+  var c=compute(),b='';
+  if(state.mode==='local')b+=banner(t('localBanner'));
+  if(state.lsFail)b+=banner(t('lsFail'));
+  if(state.slow)b+=banner(t('slowBanner'));
+  var v='';
+  if(state.tab==='home')v=viewHome(c);
+  else if(state.tab==='members')v=viewMembers(c);
+  else if(state.tab==='deposits')v=viewDeposits(c);
+  else v=viewLoans(c);
+  m.innerHTML=(b?'<div class="banners">'+b+'</div>':'')+v;
+  if(state.tab==='deposits')updateDepTotal();
+}
+
+function viewHome(c){
+  if(!c.members.length){
+    return '<div class="stack"><div class="card"><h2 class="h">'+esc(t('emptyTitle'))+'</h2><p class="help">'+esc(t('emptyBody'))+'</p>'+
+      '<div class="stack" style="padding-top:6px"><button class="btn primary block" data-a="bulk">'+esc(t('addMembersBulk'))+'</button>'+
+      '<button class="btn block" data-a="trySample">'+esc(t('trySample'))+'</button></div></div></div>';
+  }
+  var T0=c.tot;
+  var ev=[];
+  c.deps.forEach(function(d){var x=c.by[d.mid];ev.push({date:d.date,ca:d.createdAt||0,mid:d.mid,name:x?x.m.name:'?',
+    label:d.kind==='out'?t('withdrawal'):t('deposit'),amt:(d.kind==='out'?'−':'+')+money(d.amount),cls:d.kind==='out'?'neg':'pos'})});
+  c.loanRows.forEach(function(r){ev.push({date:r.l.date,ca:r.l.createdAt||0,mid:r.l.mid,name:r.member?r.member.name:'?',
+    label:t('given'),amt:'−'+money(r.l.amount),cls:'owe'})});
+  c.reps.forEach(function(r){var x=c.by[r.mid];ev.push({date:r.date,ca:r.createdAt||0,mid:r.mid,name:x?x.m.name:'?',
+    label:t('repayment')+' · '+t('principalPart')+' '+money(r.principal)+', '+t('interestPart')+' '+money(r.interest),
+    amt:'+'+money((Number(r.principal)||0)+(Number(r.interest)||0)),cls:'pos'})});
+  ev.sort(function(a,b){return a.date<b.date?1:a.date>b.date?-1:b.ca-a.ca});
+  var rows=ev.slice(0,8).map(function(e){
+    return '<button class="row" data-a="openMember" data-id="'+esc(e.mid)+'"><span class="av">'+esc(initial(e.name))+'</span>'+
+      '<span class="grow"><span class="t1">'+esc(e.name)+'</span><span class="t2">'+esc(e.label)+' · '+esc(fmtDate(e.date))+'</span></span>'+
+      '<span class="amt '+e.cls+'">'+esc(e.amt)+'</span></button>';
+  }).join('');
+  return '<div class="stack">'+
+    '<section class="hero"><div class="lbl">'+esc(t('cash'))+'</div><div class="big">'+money(T0.cash)+'</div><div class="hint">'+esc(t('cashHint'))+'</div></section>'+
+    '<div class="grid2">'+
+      '<div class="stat"><div class="lbl">'+esc(t('totalDeposits'))+'</div><div class="val">'+money(T0.dep)+'</div></div>'+
+      '<div class="stat"><div class="lbl">'+esc(t('loanOut'))+'</div><div class="val">'+money(T0.loanOut)+'</div></div>'+
+      '<div class="stat"><div class="lbl">'+esc(t('intCollected'))+'</div><div class="val">'+money(T0.iCol)+'</div></div>'+
+      '<div class="stat warn"><div class="lbl">'+esc(t('intDue'))+'</div><div class="val">'+money(T0.iDue)+'</div></div>'+
+    '</div>'+
+    '<div class="two"><button class="btn primary" data-a="tab" data-v="deposits">'+esc(t('actAddDeposits'))+'</button>'+
+    '<button class="btn" data-a="newLoan">'+esc(t('actNewLoan'))+'</button></div>'+
+    '<h3 class="sec">'+esc(t('recent'))+'</h3>'+
+    '<div class="card list">'+(rows||'<div class="help pad">'+esc(t('noActivity'))+'</div>')+'</div></div>';
+}
+
+function memberListHTML(c){
+  var q=state.q.trim().toLowerCase();
+  var list=c.members.filter(function(m){return !q||String(m.name).toLowerCase().indexOf(q)>=0});
+  if(!list.length)return '<div class="help pad">'+esc(t('noMatch'))+'</div>';
+  return list.map(function(m){
+    var x=c.by[m.id];
+    return '<button class="row" data-a="openMember" data-id="'+esc(m.id)+'"><span class="av">'+esc(initial(m.name))+'</span>'+
+      '<span class="grow"><span class="t1">'+esc(m.name)+(m.demo?' <span class="chip">'+esc(t('sampleBadge'))+'</span>':'')+'</span>'+
+      '<span class="t2">'+esc(t('deposit'))+' '+money(x.net)+'</span></span>'+
+      (x.loanOut>0?'<span class="chip warn">'+esc(t('loans'))+' '+money(x.loanOut)+'</span>':'')+'</button>';
+  }).join('');
+}
+function viewMembers(c){
+  return '<div class="stack"><div class="bar"><input class="in" id="q" type="search" placeholder="'+esc(t('search'))+'" aria-label="'+esc(t('search'))+'" value="'+esc(state.q)+'">'+
+    '<button class="btn primary" data-a="newMember" aria-label="'+esc(t('addMember'))+'">'+svg('plus').replace('<svg','<svg width="20" height="20"')+'</button></div>'+
+    '<div class="card list" id="memberList">'+(c.members.length?memberListHTML(c):'<div class="help pad">'+esc(t('emptyBody'))+'</div>')+'</div>'+
+    '<button class="btn block" data-a="bulk">'+esc(t('addMembersBulk'))+'</button></div>';
+}
+
+function viewDeposits(c){
+  var date=state.dep.date;
+  var rows=c.members.map(function(m){
+    var x=c.by[m.id],already=0;
+    x.deps.forEach(function(d){if(d.date===date&&d.kind!=='out')already+=Number(d.amount)||0});
+    return '<div class="row"><span class="av">'+esc(initial(m.name))+'</span><span class="grow"><span class="t1">'+esc(m.name)+'</span>'+
+      (already?'<span class="t2">'+esc(t('alreadyOn',{x:round2(already).toLocaleString('en-IN')}))+'</span>':'')+'</span>'+
+      '<input class="in amt-in" type="number" inputmode="decimal" min="0" step="any" data-amt="'+esc(m.id)+'" aria-label="'+esc(m.name)+'" placeholder="'+(x.lastAmt||0)+'" value="'+esc(state.dep.amounts[m.id]||'')+'"></div>';
+  }).join('');
+  var groups={};
+  c.deps.forEach(function(d){var g=groups[d.date]=groups[d.date]||{date:d.date,n:0,sum:0};g.n++;g.sum+=(d.kind==='out'?-1:1)*(Number(d.amount)||0)});
+  var hist=Object.keys(groups).sort().reverse().slice(0,15).map(function(k){
+    var g=groups[k];
+    return '<button class="row" data-a="openDay" data-date="'+esc(g.date)+'"><span class="grow"><span class="t1">'+esc(fmtDate(g.date))+'</span><span class="t2">'+esc(t('entries',{n:g.n}))+'</span></span><span class="amt">'+money(g.sum)+'</span></button>';
+  }).join('');
+  if(!c.members.length)return '<div class="stack"><div class="card"><p class="help">'+esc(t('emptyBody'))+'</p><button class="btn primary block" data-a="bulk">'+esc(t('addMembersBulk'))+'</button></div></div>';
+  return '<div class="stack"><div class="card"><div class="field"><label for="depDate">'+esc(t('depositDate'))+'</label>'+
+    '<input class="in" type="date" id="depDate" value="'+esc(date)+'"></div>'+
+    '<div class="split"><span>'+esc(t('total'))+'</span><strong id="depTotal">₹0</strong></div></div>'+
+    '<div><button class="btn small" data-a="fillLast">'+esc(t('fillLast'))+'</button></div>'+
+    '<div class="card list">'+rows+'</div>'+
+    '<button class="btn primary block" data-a="saveDeposits" id="depSave">'+esc(t('saveDeposits'))+'</button>'+
+    '<h3 class="sec">'+esc(t('history'))+'</h3>'+
+    '<div class="card list">'+(hist||'<div class="help pad">'+esc(t('noDeposits'))+'</div>')+'</div></div>';
+}
+function updateDepTotal(){
+  var el=$('#depTotal');if(!el)return;
+  var sum=0;Object.keys(state.dep.amounts).forEach(function(k){var v=parseFloat(state.dep.amounts[k]);if(isFinite(v)&&v>0)sum+=v});
+  el.textContent=money(sum);
+}
+
+function loanRowHTML(r){
+  var name=r.member?r.member.name:'?';
+  return '<button class="row" data-a="openLoan" data-id="'+esc(r.l.id)+'"><span class="av">'+esc(initial(name))+'</span>'+
+    '<span class="grow"><span class="t1">'+esc(name)+(r.l.demo?' <span class="chip">'+esc(t('sampleBadge'))+'</span>':'')+'</span>'+
+    '<span class="t2">'+money(r.l.amount)+' · '+esc(fmtDate(r.l.date))+'</span></span>'+
+    '<span style="text-align:right"><span class="amt" style="display:block">'+money(r.calc.outstanding)+'</span>'+
+    (r.calc.closed?'<span class="chip ok">'+esc(t('closed'))+'</span>':'<span class="t2 owe">'+esc(t('intDue'))+' '+money(r.calc.due)+'</span>')+'</span></button>';
+}
+function viewLoans(c){
+  var rows=c.loanRows.slice().sort(function(a,b){return (a.calc.closed?1:0)-(b.calc.closed?1:0)});
+  return '<div class="stack"><div class="bar"><div class="grow help">'+esc(t('activeCount',{n:c.tot.active}))+' · '+money(c.tot.loanOut)+'</div>'+
+    '<button class="btn primary" data-a="newLoan">'+esc(t('newLoan'))+'</button></div>'+
+    '<div class="card list">'+(rows.length?rows.map(loanRowHTML).join(''):'<div class="help pad">'+esc(t('noLoans'))+'</div>')+'</div>'+
+    '<p class="help">'+esc(t('perMonth',{r:c.cfg.rate}))+'</p></div>';
+}
+
+/* ---------- sheets ---------- */
+function sheetKey(s){return s?JSON.stringify(s):''}
+function pushSheet(s){state.sheets.push(s);state.confirm=null;renderSheet()}
+function closeSheet(){state.sheets.pop();state.confirm=null;renderSheet()}
+function refresh(){render(true)}
+
+function delBtn(key,id,label){
+  if(state.confirm===key+':'+id){
+    return '<span class="confirm"><button class="btn danger small" data-a="doDel" data-k="'+key+'" data-id="'+esc(id)+'">'+esc(t('yesDelete'))+'</button>'+
+      '<button class="btn small" data-a="noDel">'+esc(t('cancel'))+'</button></span>';
+  }
+  return '<button class="btn danger small" data-a="askDel" data-k="'+key+'" data-id="'+esc(id)+'">'+esc(label||t('delete'))+'</button>';
+}
+
+function sMember(c,id){
+  var x=c.by[id];if(!x)return null;var m=x.m;
+  var has=x.deps.length||x.loans.length;
+  var shown=state.showAllDep?x.deps:x.deps.slice(0,20);
+  var deps=shown.length?shown.map(function(d){
+    return '<button class="row" data-a="openDay" data-date="'+esc(d.date)+'"><span class="grow"><span class="t1">'+esc(fmtDate(d.date))+'</span><span class="t2">'+esc(d.kind==='out'?t('withdrawal'):t('deposit'))+'</span></span>'+
+      '<span class="amt '+(d.kind==='out'?'neg':'pos')+'">'+(d.kind==='out'?'−':'+')+money(d.amount)+'</span></button>';
+  }).join(''):'<div class="help pad">'+esc(t('noDeposits'))+'</div>';
+  var body='<div class="stack"><div class="card">'+
+    (m.phone?'<div class="kv"><span>'+esc(t('phone'))+'</span><span>'+esc(m.phone)+'</span></div>':'')+
+    '<div class="kv"><span>'+esc(t('netDeposit'))+'</span><span>'+money(x.net)+'</span></div>'+
+    '<div class="kv"><span>'+esc(t('loanOut'))+'</span><span>'+money(x.loanOut)+'</span></div>'+
+    '<div class="kv"><span>'+esc(t('intDue'))+'</span><span class="owe">'+money(x.intDue)+'</span></div></div>'+
+    '<div class="two"><button class="btn primary" data-a="newLoan" data-mid="'+esc(id)+'">'+esc(t('newLoan'))+'</button>'+
+    '<button class="btn" data-a="withdraw" data-id="'+esc(id)+'">'+esc(t('withdraw'))+'</button></div>'+
+    '<div class="two"><button class="btn" data-a="statement" data-id="'+esc(id)+'">'+esc(t('statement'))+'</button>'+
+    '<button class="btn" data-a="editMember" data-id="'+esc(id)+'">'+esc(t('edit'))+'</button></div>'+
+    '<h3 class="sec">'+esc(t('loans'))+'</h3><div class="card list">'+(x.loans.length?x.loans.map(loanRowHTML).join(''):'<div class="help pad">'+esc(t('noLoans'))+'</div>')+'</div>'+
+    '<h3 class="sec">'+esc(t('deposits'))+'</h3><div class="card list">'+deps+'</div>'+
+    (!state.showAllDep&&x.deps.length>20?'<button class="btn small" data-a="showAllDep">'+esc(t('showAll'))+'</button>':'')+
+    '<div>'+(has?'<p class="help">'+esc(t('hasData'))+'</p>':delBtn('member',id))+'</div></div>';
+  return {title:m.name,body:body};
+}
+
+function sLoan(c,id){
+  var row=null;c.loanRows.forEach(function(r){if(r.l.id===id)row=r});
+  if(!row)return null;
+  var l=row.l,k=row.calc,name=row.member?row.member.name:'?';
+  var tl=row.reps.slice().sort(function(a,b){return a.date<b.date?-1:a.date>b.date?1:(a.createdAt||0)-(b.createdAt||0)}).map(function(r){
+    return '<div class="row"><span class="grow"><span class="t1">'+esc(t('repayment'))+' · '+esc(fmtDate(r.date))+'</span>'+
+      '<span class="t2">'+esc(t('principalPart'))+' '+money(r.principal)+' · '+esc(t('interestPart'))+' '+money(r.interest)+'</span></span>'+
+      '<span>'+delBtn('rep',r.id)+'</span></div>';
+  }).join('');
+  var body='<div class="stack"><div class="card">'+
+    '<div class="kv"><span>'+esc(t('loanAmount'))+'</span><span>'+money(l.amount)+'</span></div>'+
+    '<div class="kv"><span>'+esc(t('loanDate'))+'</span><span>'+esc(fmtDate(l.date))+'</span></div>'+
+    '<div class="kv"><span>'+esc(t('principalLeft'))+'</span><span>'+money(k.outstanding)+'</span></div>'+
+    '<div class="kv"><span>'+esc(t('intSoFar'))+'</span><span>'+money(k.accrued)+'</span></div>'+
+    '<div class="kv"><span>'+esc(t('intPaid'))+'</span><span>'+money(k.iPaid)+'</span></div>'+
+    '<div class="kv"><span>'+esc(t('intDue'))+'</span><span class="owe">'+money(k.due)+'</span></div>'+
+    '<div class="kv"><span>'+esc(t('perMonth',{r:c.cfg.rate}))+'</span><span>'+esc(t('monthsCharged',{n:k.months}))+'</span></div></div>'+
+    (l.note?'<p class="help">'+esc(l.note)+'</p>':'')+
+    '<button class="btn primary block" data-a="repay" data-id="'+esc(id)+'">'+esc(t('repay'))+'</button>'+
+    '<h3 class="sec">'+esc(t('repayment'))+'</h3><div class="card list">'+
+    '<div class="row"><span class="grow"><span class="t1">'+esc(t('given'))+' · '+esc(fmtDate(l.date))+'</span></span><span class="amt owe">'+money(l.amount)+'</span></div>'+tl+'</div>'+
+    '<div>'+(state.confirm==='loan:'+id?'<p class="help">'+esc(t('loanDeleteHint'))+'</p>':'')+delBtn('loan',id)+'</div></div>';
+  return {title:name,body:body};
+}
+
+function sDay(c,date){
+  var list=c.deps.filter(function(d){return d.date===date});
+  var rows=list.map(function(d){
+    var x=c.by[d.mid];
+    return '<div class="row"><span class="grow"><span class="t1">'+esc(x?x.m.name:'?')+'</span><span class="t2">'+esc(d.kind==='out'?t('withdrawal'):t('deposit'))+'</span></span>'+
+      '<span class="amt '+(d.kind==='out'?'neg':'pos')+'">'+(d.kind==='out'?'−':'')+money(d.amount)+'</span><span>'+delBtn('dep',d.id,'×')+'</span></div>';
+  }).join('');
+  return {title:fmtDate(date),body:'<div class="stack"><div class="card list">'+(rows||'<div class="help pad">'+esc(t('noDeposits'))+'</div>')+'</div></div>'};
+}
+
+function sText(s){
+  return '<div class="stack"><textarea class="in" id="txt" readonly rows="14" aria-label="'+esc(s.title)+'">'+esc(s.text)+'</textarea>'+
+    '<div class="two"><button class="btn primary" data-a="copyText">'+esc(t('copy'))+'</button>'+
+    (state.dl&&s.filename?'<button class="btn" data-a="saveText" data-f="'+esc(s.filename)+'">'+esc(t('saveFile'))+'</button>':'')+'</div></div>';
+}
+
+function memberOptions(c,sel){
+  return '<option value="">—</option>'+c.members.map(function(m){return '<option value="'+esc(m.id)+'"'+(m.id===sel?' selected':'')+'>'+esc(m.name)+'</option>'}).join('');
+}
+function fMember(c,id){
+  var m=id?state.data.m[id]:null;if(id&&!m)return null;
+  return {title:t(id?'editMember':'addMember'),body:'<form class="stack" data-form="member" data-id="'+esc(id||'')+'" novalidate>'+
+    '<div class="field"><label for="fName">'+esc(t('name'))+'</label><input class="in" id="fName" name="name" value="'+esc(m?m.name:'')+'" autocomplete="off"></div>'+
+    '<div class="field"><label for="fPhone">'+esc(t('phone'))+'</label><input class="in" id="fPhone" name="phone" type="tel" inputmode="tel" value="'+esc(m?m.phone||'':'')+'"></div>'+
+    '<div class="err" role="alert"></div><button class="btn primary block" type="submit">'+esc(t('save'))+'</button></form>'};
+}
+function fBulk(){
+  return {title:t('addMembersBulk'),body:'<form class="stack" data-form="bulk" novalidate>'+
+    '<div class="field"><label for="fBulk">'+esc(t('bulkLabel'))+'</label><textarea class="in" id="fBulk" name="list" rows="9" autocomplete="off"></textarea><span class="help">'+esc(t('bulkHint'))+'</span></div>'+
+    '<div class="err" role="alert"></div><button class="btn primary block" type="submit">'+esc(t('save'))+'</button></form>'};
+}
+function fLoan(c,mid){
+  return {title:t('newLoan'),body:'<form class="stack" data-form="loan" novalidate>'+
+    '<div class="field"><label for="lMid">'+esc(t('borrower'))+'</label><select class="in" id="lMid" name="mid">'+memberOptions(c,mid)+'</select></div>'+
+    '<div class="field"><label for="lAmt">'+esc(t('loanAmount'))+'</label><input class="in" id="lAmt" name="amount" type="number" inputmode="decimal" min="0" step="any"></div>'+
+    '<div class="field"><label for="lDate">'+esc(t('loanDate'))+'</label><input class="in" id="lDate" name="date" type="date" value="'+todayStr()+'"></div>'+
+    '<div class="field"><label for="lNote">'+esc(t('note'))+'</label><input class="in" id="lNote" name="note" autocomplete="off"></div>'+
+    '<div class="help">'+esc(t('perMonth',{r:c.cfg.rate}))+'</div>'+
+    '<div class="err" role="alert"></div><button class="btn primary block" type="submit">'+esc(t('saveLoan'))+'</button></form>'};
+}
+function fRepay(c,lid){
+  var row=null;c.loanRows.forEach(function(r){if(r.l.id===lid)row=r});
+  if(!row)return null;
+  var due=row.calc.due;
+  return {title:t('repay'),body:'<form class="stack" data-form="repay" data-lid="'+esc(lid)+'" novalidate>'+
+    '<div class="card"><div class="kv"><span>'+esc(t('principalLeft'))+'</span><span>'+money(row.calc.outstanding)+'</span></div>'+
+    '<div class="kv"><span>'+esc(t('intDue'))+'</span><span class="owe">'+money(due)+'</span></div></div>'+
+    '<div class="field"><label for="rDate">'+esc(t('date'))+'</label><input class="in" id="rDate" name="date" type="date" value="'+todayStr()+'"></div>'+
+    '<div class="field"><label for="rPri">'+esc(t('principalPart'))+'</label><input class="in" id="rPri" name="principal" type="number" inputmode="decimal" min="0" step="any" placeholder="0"></div>'+
+    '<div class="field"><label for="rInt">'+esc(t('interestPart'))+'</label><input class="in" id="rInt" name="interest" type="number" inputmode="decimal" min="0" step="any" value="'+(due||'')+'" placeholder="0"><span class="help">'+esc(t('interestToday',{x:due.toLocaleString('en-IN')}))+'</span></div>'+
+    '<div class="err" role="alert"></div><button class="btn primary block" type="submit">'+esc(t('save'))+'</button></form>'};
+}
+function fWithdraw(c,mid){
+  var x=c.by[mid];if(!x)return null;
+  return {title:t('withdraw'),body:'<form class="stack" data-form="withdraw" data-mid="'+esc(mid)+'" novalidate>'+
+    '<div class="card"><div class="kv"><span>'+esc(t('netDeposit'))+'</span><span>'+money(x.net)+'</span></div></div>'+
+    '<div class="field"><label for="wDate">'+esc(t('date'))+'</label><input class="in" id="wDate" name="date" type="date" value="'+todayStr()+'"></div>'+
+    '<div class="field"><label for="wAmt">'+esc(t('amount'))+'</label><input class="in" id="wAmt" name="amount" type="number" inputmode="decimal" min="0" step="any"></div>'+
+    '<div class="err" role="alert"></div><button class="btn primary block" type="submit">'+esc(t('save'))+'</button></form>'};
+}
+function hasDemo(){
+  var any=false;['m','d','l','r'].forEach(function(c){Object.keys(state.data[c]).forEach(function(id){if(state.data[c][id].demo)any=true})});return any;
+}
+function fSettings(c){
+  var cfg=c.cfg;
+  return {title:t('settings'),body:'<div class="stack"><form class="stack" data-form="settings" novalidate>'+
+    '<div class="field"><label for="sGroup">'+esc(t('groupName'))+'</label><input class="in" id="sGroup" name="group" value="'+esc(cfg.group)+'" placeholder="'+esc(t('appName'))+'" autocomplete="off"></div>'+
+    '<div class="field"><label for="sRate">'+esc(t('rate'))+'</label><input class="in" id="sRate" name="rate" type="number" inputmode="decimal" min="0" step="any" value="'+esc(cfg.rate)+'"></div>'+
+    '<div class="check"><input type="checkbox" id="sPart" name="partial"'+(cfg.partial?' checked':'')+'><label for="sPart"><span class="lab">'+esc(t('partialMonth'))+'</span><br><span class="help">'+esc(t('partialHint'))+'</span></label></div>'+
+    '<div class="err" role="alert"></div><button class="btn primary block" type="submit">'+esc(t('save'))+'</button></form>'+
+    '<h3 class="sec">'+esc(t('backup'))+'</h3>'+
+    '<div class="card"><div class="stack" style="padding-top:0">'+
+    '<button class="btn block" data-a="dlBackup">'+esc(t('dlBackup'))+'</button>'+
+    '<button class="btn block" data-a="dlCsv">'+esc(t('dlCsv'))+'</button>'+
+    '<div class="field"><label for="restoreFile">'+esc(t('restore'))+'</label><input class="in" id="restoreFile" type="file" accept="application/json,.json"></div></div></div>'+
+    '<p class="help">'+esc(t('storage'))+': '+esc(state.mode==='supabase'?'Supabase encrypted cloud':(state.mode==='db'?t('storageDb'):t('storageLocal')))+'</p>'+
+    (state.mode==='supabase'?'<button class="btn block" data-a="cloudSignOut">Sign out</button>':'')+
+    (hasDemo()?'<button class="btn danger block" data-a="delSample">'+esc(t('delSample'))+'</button>':'')+'</div>'};
+}
+
+function sheetContent(s,c){
+  switch(s.type){
+    case 'member':return sMember(c,s.id);
+    case 'loan':return sLoan(c,s.id);
+    case 'day':return sDay(c,s.date);
+    case 'text':return {title:s.title,body:sText(s)};
+    case 'fMember':return fMember(c,s.id);
+    case 'fBulk':return fBulk();
+    case 'fLoan':return fLoan(c,s.mid);
+    case 'fRepay':return fRepay(c,s.lid);
+    case 'fWithdraw':return fWithdraw(c,s.mid);
+    case 'settings':return fSettings(c);
+  }
+  return null;
+}
+function renderSheet(){
+  var host=$('#sheetHost');
+  var s=state.sheets[state.sheets.length-1];
+  var prev=host.querySelector('.sheet');
+  var keep=(prev&&host.dataset.key===sheetKey(s))?prev.scrollTop:0;
+  if(!s){host.innerHTML='';host.dataset.key='';document.body.style.overflow='';return}
+  var r=sheetContent(s,compute());
+  if(!r){state.sheets.pop();renderSheet();return}
+  host.innerHTML='<div class="sheet" role="dialog" aria-modal="true" aria-label="'+esc(r.title)+'"><div class="sheet-in">'+
+    '<div class="sheet-top"><button class="icon-btn" data-a="close" aria-label="'+esc(t('back'))+'">'+svg('back')+'</button><h2>'+esc(r.title)+'</h2></div>'+r.body+'</div></div>';
+  host.dataset.key=sheetKey(s);
+  document.body.style.overflow='hidden';
+  var el=host.querySelector('.sheet');if(el)el.scrollTop=keep;
+}
+
+/* ---------- render ---------- */
+var toastTimer=null;
+function toast(msg){
+  state.toast=msg;renderToast();
+  clearTimeout(toastTimer);toastTimer=setTimeout(function(){state.toast='';renderToast()},2800);
+}
+function renderToast(){$('#toastHost').innerHTML=state.toast?'<div class="toast" role="status">'+esc(state.toast)+'</div>':''}
+
+function render(force){
+  var a=document.activeElement;
+  if(!force&&a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)&&a.closest&&a.closest('#main')){state.dirty=true;return}
+  state.dirty=false;
+  renderChrome();
+  renderMain();
+  var top=state.sheets[state.sheets.length-1];
+  if(top&&VIEW[top.type])renderSheet();
+}
+
+/* ---------- exports ---------- */
+function csvCell(v){var s=String(v==null?'':v);return /[",\r\n]/.test(s)?'"'+s.replace(/"/g,'""')+'"':s}
+function buildCsv(c){
+  var rows=[[t('date'),t('name'),t('csvType'),t('tAmt'),t('principalPart'),t('interestPart'),t('note')]],ev=[];
+  c.deps.forEach(function(d){var x=c.by[d.mid];ev.push([d.date,x?x.m.name:'?',d.kind==='out'?t('withdrawal'):t('kindIn'),d.amount,'','','',d.createdAt||0])});
+  c.loanRows.forEach(function(r){ev.push([r.l.date,r.member?r.member.name:'?',t('loanGiven'),r.l.amount,'','',r.l.note||'',r.l.createdAt||0])});
+  c.reps.forEach(function(r){var x=c.by[r.mid];ev.push([r.date,x?x.m.name:'?',t('repayment'),round2((Number(r.principal)||0)+(Number(r.interest)||0)),r.principal,r.interest,'',r.createdAt||0])});
+  ev.sort(function(a,b){return a[0]<b[0]?-1:a[0]>b[0]?1:a[7]-b[7]});
+  ev.forEach(function(e){rows.push(e.slice(0,7))});
+  return '﻿'+rows.map(function(r){return r.map(csvCell).join(',')}).join('\r\n');
+}
+function statementText(c,id){
+  var x=c.by[id],m=x.m,L=[];
+  L.push((c.cfg.group||t('appName'))+' – '+m.name);L.push(t('asOf',{d:fmtDate(todayStr())}));L.push('');
+  L.push(t('netDeposit')+': '+money(x.net));L.push(t('loanOut')+': '+money(x.loanOut));L.push(t('intDue')+': '+money(x.intDue));
+  if(x.deps.length){L.push('');L.push(t('history')+':');x.deps.slice(0,15).forEach(function(d){L.push(fmtDate(d.date)+' – '+(d.kind==='out'?'−':'')+money(d.amount))})}
+  x.loans.forEach(function(r){L.push('');L.push(t('given')+': '+money(r.l.amount)+' ('+fmtDate(r.l.date)+')');
+    L.push('  '+t('principalLeft')+': '+money(r.calc.outstanding)+', '+t('intDue')+': '+money(r.calc.due))});
+  return L.join('\n');
+}
+function offerFile(filename,text,title){
+  if(state.dl){
+    state.dl.save({filename:filename,data:text}).catch(function(e){if(!e||e.code!=='declined')toast(t('saveFailed'))});
+  }else{
+    pushSheet({type:'text',title:title,text:text,filename:filename});
+  }
+}
+
+/* ---------- sample + restore ---------- */
+async function addSample(){
+  var ids=[],now=Date.now(),i,w;
+  for(i=1;i<=4;i++){var id=newId('m');ids.push(id);if(!await put('m',id,{name:t('sampleName')+' '+i,phone:'',demo:true,createdAt:now+i}))return}
+  var td=new Date(),amts=[200,300,100,250];
+  for(w=2;w>=0;w--){
+    var dt=fmtISO(new Date(td.getFullYear(),td.getMonth(),td.getDate()-7*w));
+    for(i=0;i<ids.length;i++){await put('d',newId('d'),{mid:ids[i],date:dt,amount:amts[i],kind:'in',demo:true,createdAt:now+w*10+i})}
+  }
+  var lid=newId('l');
+  await put('l',lid,{mid:ids[1],date:fmtISO(new Date(td.getFullYear(),td.getMonth(),td.getDate()-75)),amount:2000,note:'',demo:true,createdAt:now});
+  await put('r',newId('r'),{lid:lid,mid:ids[1],date:fmtISO(new Date(td.getFullYear(),td.getMonth(),td.getDate()-30)),principal:500,interest:20,demo:true,createdAt:now});
+  refresh();
+}
+async function delSample(){
+  var cols=['d','r','l','m'];
+  for(var k=0;k<cols.length;k++){
+    var c=cols[k],ids=Object.keys(state.data[c]);
+    for(var j=0;j<ids.length;j++){if(state.data[c][ids[j]].demo){await removeDoc(c,ids[j])}}
+  }
+  refresh();toast(t('sampleDeleted'));
+}
+function sleep(ms){return new Promise(function(r){setTimeout(r,ms)})}
+async function restoreFrom(text){
+  var o;try{o=JSON.parse(text)}catch(e){toast(t('restoreBad'));return}
+  if(!o||o.app!=='chitty-kanakku'||!o.data){toast(t('restoreBad'));return}
+  var n=0,cols=['m','d','l','r','s'];
+  for(var k=0;k<cols.length;k++){
+    var docs=o.data[cols[k]]||{},ids=Object.keys(docs);
+    for(var j=0;j<ids.length;j++){
+      var ok=await put(cols[k],ids[j],docs[ids[j]]);
+      if(!ok){await sleep(600);ok=await put(cols[k],ids[j],docs[ids[j]])}
+      if(!ok){refresh();return}
+      n++;
+    }
+  }
+  refresh();toast(t('restored',{n:n}));
+}
+
+/* ---------- actions ---------- */
+var actions={
+  tab:function(el){state.tab=el.dataset.v;render(true);window.scrollTo(0,0)},
+  lang:function(el){state.lang=el.dataset.v;lsSet('ck.lang',state.lang);render(true);if(state.sheets.length)renderSheet()},
+  theme:function(){state.theme=isDark()?'light':'dark';lsSet('ck.theme',state.theme);applyTheme();render(true)},
+  settings:function(){pushSheet({type:'settings'})},
+  cloudSignOut:function(){if(confirm('Sign out ചെയ്യണോ?'))signOutCloud()},
+  close:function(){closeSheet();render(true)},
+  openMember:function(el){state.showAllDep=false;pushSheet({type:'member',id:el.dataset.id})},
+  openLoan:function(el){pushSheet({type:'loan',id:el.dataset.id})},
+  openDay:function(el){pushSheet({type:'day',date:el.dataset.date})},
+  newMember:function(){pushSheet({type:'fMember'})},
+  editMember:function(el){pushSheet({type:'fMember',id:el.dataset.id})},
+  bulk:function(){pushSheet({type:'fBulk'})},
+  newLoan:function(el){pushSheet({type:'fLoan',mid:el.dataset.mid||''})},
+  repay:function(el){pushSheet({type:'fRepay',lid:el.dataset.id})},
+  withdraw:function(el){pushSheet({type:'fWithdraw',mid:el.dataset.id})},
+  statement:function(el){var c=compute();pushSheet({type:'text',title:t('statement'),text:statementText(c,el.dataset.id)})},
+  showAllDep:function(){state.showAllDep=true;renderSheet()},
+  fillLast:function(){
+    var c=compute();c.members.forEach(function(m){var a=c.by[m.id].lastAmt;if(a>0)state.dep.amounts[m.id]=String(a)});render(true);
+  },
+  saveDeposits:async function(el){
+    var c=compute(),list=[];
+    c.members.forEach(function(m){var v=parseFloat(state.dep.amounts[m.id]);if(isFinite(v)&&v>0)list.push([m.id,v])});
+    if(!list.length){toast(t('nothingEntered'));return}
+    el.disabled=true;
+    var now=Date.now(),n=0;
+    for(var i=0;i<list.length;i++){
+      var ok=await put('d',newId('d'),{mid:list[i][0],date:state.dep.date,amount:list[i][1],kind:'in',createdAt:now+i});
+      if(!ok)break;n++;
+      delete state.dep.amounts[list[i][0]];
+    }
+    el.disabled=false;
+    refresh();
+    if(n)toast(t('depositsSaved',{n:n}));
+  },
+  askDel:function(el){state.confirm=el.dataset.k+':'+el.dataset.id;renderSheet()},
+  noDel:function(){state.confirm=null;renderSheet()},
+  doDel:async function(el){
+    var k=el.dataset.k,id=el.dataset.id;state.confirm=null;
+    if(k==='dep'){await removeDoc('d',id)}
+    else if(k==='rep'){await removeDoc('r',id)}
+    else if(k==='loan'){
+      var rids=Object.keys(state.data.r).filter(function(r){return state.data.r[r].lid===id});
+      for(var i=0;i<rids.length;i++){await removeDoc('r',rids[i])}
+      if(await removeDoc('l',id)){closeSheet()}
+    }
+    else if(k==='member'){if(await removeDoc('m',id)){closeSheet()}}
+    refresh();renderSheet();
+  },
+  trySample:function(el){el.disabled=true;addSample()},
+  delSample:function(){delSample()},
+  dlBackup:function(){
+    var json=JSON.stringify({app:'chitty-kanakku',v:1,exported:new Date().toISOString(),data:state.data},null,1);
+    offerFile('chitty-backup-'+todayStr()+'.json',json,t('dlBackup'));
+  },
+  dlCsv:function(){offerFile('chitty-ledger-'+todayStr()+'.csv',buildCsv(compute()),t('dlCsv'))},
+  copyText:function(){
+    var ta=$('#txt');if(!ta)return;
+    function manual(){ta.focus();ta.select();toast(t('copyFail'))}
+    try{
+      if(navigator.clipboard&&navigator.clipboard.writeText){navigator.clipboard.writeText(ta.value).then(function(){toast(t('copied'))},manual)}
+      else manual();
+    }catch(e){manual()}
+  },
+  saveText:function(el){
+    var ta=$('#txt');if(!ta||!state.dl)return;
+    state.dl.save({filename:el.dataset.f,data:ta.value}).catch(function(e){if(!e||e.code!=='declined')toast(t('saveFailed'))});
+  }
+};
+document.addEventListener('click',function(e){
+  var el=e.target.closest&&e.target.closest('[data-a]');if(!el)return;
+  var h=actions[el.dataset.a];if(h)h(el,e);
+});
+
+/* ---------- forms ---------- */
+function formErr(f,msg){var e=f.querySelector('.err');if(e)e.textContent=msg||''}
+function busy(f,b){var s=f.querySelector('button[type=submit]');if(s)s.disabled=b}
+function num(v){var n=parseFloat(v);return isFinite(n)?n:NaN}
+
+var forms={
+  member:async function(f){
+    var fd=new FormData(f),name=String(fd.get('name')||'').trim();
+    if(!name){formErr(f,t('needName'));return}
+    var id=f.dataset.id||newId('m'),old=state.data.m[id]||{};
+    busy(f,true);
+    var ok=await put('m',id,Object.assign({},old,{name:name,phone:String(fd.get('phone')||'').trim(),createdAt:old.createdAt||Date.now()}));
+    busy(f,false);
+    if(ok){closeSheet();refresh()}
+  },
+  bulk:async function(f){
+    var fd=new FormData(f),lines=String(fd.get('list')||'').split(/\r?\n/);
+    var have={};Object.keys(state.data.m).forEach(function(id){have[String(state.data.m[id].name).toLowerCase()]=1});
+    var items=[];
+    lines.forEach(function(ln){
+      var p=ln.split(',');var name=p[0].trim();if(!name||have[name.toLowerCase()])return;
+      have[name.toLowerCase()]=1;items.push({name:name,phone:p.slice(1).join(',').trim()});
+    });
+    if(!items.length){formErr(f,t('needName'));return}
+    busy(f,true);var now=Date.now(),okAll=true;
+    for(var i=0;i<items.length;i++){
+      if(!await put('m',newId('m'),{name:items[i].name,phone:items[i].phone,createdAt:now+i})){okAll=false;break}
+    }
+    busy(f,false);
+    if(okAll){closeSheet();refresh()}else{refresh()}
+  },
+  loan:async function(f){
+    var fd=new FormData(f),mid=String(fd.get('mid')||''),amt=num(fd.get('amount')),date=String(fd.get('date')||'');
+    if(!mid||!state.data.m[mid]){formErr(f,t('needMember'));return}
+    if(!(amt>0)||!date){formErr(f,t('needAmount'));return}
+    busy(f,true);
+    var ok=await put('l',newId('l'),{mid:mid,date:date,amount:amt,note:String(fd.get('note')||'').trim(),createdAt:Date.now()});
+    busy(f,false);
+    if(ok){closeSheet();refresh();toast(t('saved'))}
+  },
+  repay:async function(f){
+    var fd=new FormData(f),lid=f.dataset.lid,date=String(fd.get('date')||'');
+    var p=num(fd.get('principal')),i=num(fd.get('interest'));
+    if(!isFinite(p))p=0;if(!isFinite(i))i=0;
+    var c=compute(),row=null;c.loanRows.forEach(function(r){if(r.l.id===lid)row=r});
+    if(!row||!date){return}
+    if(!(p>0)&&!(i>0)){formErr(f,t('repayEmpty'));return}
+    if(p>row.calc.outstanding+0.001){formErr(f,t('repayTooMuch'));return}
+    busy(f,true);
+    var ok=await put('r',newId('r'),{lid:lid,mid:row.l.mid,date:date,principal:p,interest:i,createdAt:Date.now()});
+    busy(f,false);
+    if(ok){closeSheet();refresh();toast(t('saved'))}
+  },
+  withdraw:async function(f){
+    var fd=new FormData(f),mid=f.dataset.mid,amt=num(fd.get('amount')),date=String(fd.get('date')||'');
+    if(!(amt>0)||!date){formErr(f,t('needAmount'));return}
+    var x=compute().by[mid];
+    if(x&&amt>x.net+0.001){formErr(f,t('tooMuchOut'));return}
+    busy(f,true);
+    var ok=await put('d',newId('d'),{mid:mid,date:date,amount:amt,kind:'out',createdAt:Date.now()});
+    busy(f,false);
+    if(ok){closeSheet();refresh();toast(t('saved'))}
+  },
+  settings:async function(f){
+    var fd=new FormData(f),rate=num(fd.get('rate'));
+    if(!(rate>=0)){formErr(f,t('needAmount'));return}
+    busy(f,true);
+    var ok=await put('s','cfg',{group:String(fd.get('group')||'').trim(),rate:rate,partial:fd.get('partial')==='on'});
+    busy(f,false);
+    if(ok){closeSheet();refresh();toast(t('saved'))}
+  }
+};
+document.addEventListener('submit',function(e){
+  var f=e.target.closest&&e.target.closest('form[data-form]');if(!f)return;
+  e.preventDefault();var h=forms[f.dataset.form];if(h)h(f);
+});
+
+/* ---------- field events ---------- */
+document.addEventListener('input',function(e){
+  var el=e.target;
+  if(el.matches&&el.matches('[data-amt]')){state.dep.amounts[el.dataset.amt]=el.value;updateDepTotal()}
+  else if(el.id==='q'){state.q=el.value;var l=$('#memberList');if(l)l.innerHTML=memberListHTML(compute())}
+});
+document.addEventListener('change',function(e){
+  var el=e.target;
+  if(el.id==='depDate'){state.dep.date=el.value||todayStr();render(true)}
+  else if(el.id==='restoreFile'){
+    var file=el.files&&el.files[0];if(!file)return;
+    var rd=new FileReader();
+    rd.onload=function(){restoreFrom(String(rd.result||''))};
+    rd.onerror=function(){toast(t('restoreBad'))};
+    rd.readAsText(file);el.value='';
+  }
+});
+document.addEventListener('focusout',function(){
+  if(!state.dirty)return;
+  setTimeout(function(){
+    var a=document.activeElement;
+    if(!(a&&/^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName))){render(true)}
+  },400);
+});
+document.addEventListener('keydown',function(e){
+  if(e.key==='Escape'&&state.sheets.length){closeSheet();render(true)}
+});
+
+/* ---------- start ---------- */
+async function init(){
+  applyTheme();renderChrome();render(true);
+  if(!cloudConfigured()){authScreen('');return}
+  sb=window.supabase.createClient(supabaseConfig().url,supabaseConfig().anonKey,{auth:{persistSession:true,autoRefreshToken:true,detectSessionInUrl:true}});
+  var session=await sb.auth.getSession();
+  if(session.data.session){
+    // Password-derived encryption key is intentionally not stored. Ask the user to unlock vault.
+    $('#main').innerHTML='<div class="auth-wrap"><div class="auth-card"><h2>Cloud Vault Unlock</h2><p class="help">Cloud session നിലവിലുണ്ട്. എൻക്രിപ്റ്റ് ചെയ്ത ഡാറ്റ തുറക്കാൻ അക്കൗണ്ട് പാസ്‌വേഡ് നൽകുക.</p><form id="unlockForm" class="stack"><div class="field"><label>Password</label><input class="in" id="unlockPassword" type="password" required autocomplete="current-password"></div><div id="unlockError" class="err"></div><button class="btn primary block">Unlock</button></form></div></div>';
+    $('#unlockForm').addEventListener('submit',async function(e){e.preventDefault();var pass=$('#unlockPassword').value;try{var u=session.data.session.user;cloudUser=u;cryptoKey=await deriveCryptoKey(pass,u.id);var q=await sb.from('chitty_vault').select('payload').eq('user_id',u.id).maybeSingle();if(q.error)throw q.error;if(!q.data)throw new Error('Cloud backup not found');var recovered=await decryptData(q.data.payload);['m','d','l','r','s'].forEach(function(k){state.data[k]=recovered[k]||{}});state.mode='supabase';state.ready=true;render(true)}catch(err){$('#unlockError').textContent='തുറക്കാൻ കഴിഞ്ഞില്ല. പാസ്‌വേഡ് പരിശോധിക്കുക. '+(err.message||'')}});
+  }else{authScreen('')}
+}
+
+/* Installable PWA: requires HTTPS (or localhost) and the companion manifest/sw files. */
+if('serviceWorker' in navigator && location.protocol!=='file:'){
+  window.addEventListener('load',function(){navigator.serviceWorker.register('./sw.js').catch(function(e){try{console.warn('Offline support unavailable',e)}catch(x){}})});
+}
+init();
+})();
+</script>
+
+</body></html>

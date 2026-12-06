@@ -1,0 +1,29 @@
+ചിട്ടി കണക്ക് – Supabase Secure Cloud Android PWA
+
+ഈ പതിപ്പിൽ:
+- മെച്ചപ്പെടുത്തിയ മൊബൈൽ UI, മലയാളം/English, Light/Dark mode
+- Android-ൽ Install ചെയ്യാവുന്ന PWA
+- Supabase Email/Password Authentication
+- AES-GCM 256-bit client-side encryption; PBKDF2-SHA256 310,000 iterations ഉപയോഗിച്ച് key derivation
+- Supabase-ൽ ഓരോ user-നും സ്വന്തം encrypted vault row മാത്രം (RLS)
+- ഓരോ മാറ്റത്തിനും cloud save (automatic cloud backup)
+- ആദ്യ cloud login സമയത്ത് പഴയ IndexedDB ഡാറ്റ ഉണ്ടെങ്കിൽ encrypted ആയി migrate ചെയ്യുന്നു
+
+സജ്ജീകരണം (ഒരിക്കൽ മാത്രം):
+1. https://supabase.com ൽ project സൃഷ്ടിക്കുക.
+2. Dashboard > SQL Editor തുറന്ന് supabase-schema.sql മുഴുവൻ Run ചെയ്യുക.
+3. Project Settings > API ൽ Project URL, anon/public അല്ലെങ്കിൽ publishable key എടുക്കുക.
+4. supabase-config.js തുറന്ന് YOUR-PROJECT-REF, YOUR_SUPABASE_ANON_OR_PUBLISHABLE_KEY മാറ്റുക.
+5. ഈ ഫോൾഡർ മുഴുവനായി HTTPS hosting-ൽ upload ചെയ്യുക.
+6. Android Chrome-ൽ വെബ്സൈറ്റ് തുറന്ന് Create new account അമർത്തുക. Email confirmation ആവശ്യമായാൽ email സ്ഥിരീകരിച്ച് Login ചെയ്യുക.
+7. ആദ്യ അക്കൗണ്ട് സൃഷ്ടിച്ച ശേഷം അതേ email/password ഉപയോഗിച്ച് മറ്റ് ഫോണുകളിലും പ്രവേശിക്കാം.
+
+പ്രധാന സുരക്ഷാ നിർദ്ദേശങ്ങൾ:
+- service_role / secret key ഒരിക്കലും supabase-config.js-ൽ ഇടരുത്. Public anon/publishable key മാത്രം ഉപയോഗിക്കുക.
+- Password ആണ് ഡാറ്റ എൻക്രിപ്റ്റ് ചെയ്യാനുള്ള key derivation-നും ഉപയോഗിക്കുന്നത്. കുറഞ്ഞത് 10 അക്ഷരമുള്ള ശക്തമായ password തിരഞ്ഞെടുക്കുക. Password മറന്നാൽ പഴയ encrypted ഡാറ്റ decrypt ചെയ്യാൻ സാധിക്കില്ല; Supabase password reset മാത്രം പഴയ ഡാറ്റ വീണ്ടെടുക്കില്ല.
+- Password മറ്റൊരാളുമായി പങ്കിടരുത്.
+- ഈ ആപ്പ് എല്ലാ ഡാറ്റ മാറ്റത്തിനും cloud-ലേക്ക് save ചെയ്യുന്നു. ഇന്റർനെറ്റ് ഇല്ലെങ്കിൽ cloud save നടക്കില്ല; offline transaction mode ഈ പതിപ്പിൽ നൽകിയിട്ടില്ല.
+- Supabase project-ന്റെ backup/PITR സൗകര്യങ്ങൾ നിങ്ങളുടെ plan അനുസരിച്ച് വേറിട്ട് ക്രമീകരിക്കുക. Cloud sync മാത്രം versioned backup-ന് തുല്യമല്ല. ഇടയ്ക്കിടെ Settings > Backup വഴി JSON export എടുത്ത് വേറെ സുരക്ഷിത ഇടത്ത് സൂക്ഷിക്കുക.
+- സാമ്പത്തിക ഉപയോഗത്തിന് മുമ്പ് sample data ഉപയോഗിച്ച് account creation, login, multi-device sync, export/restore എന്നിവ പരിശോധിക്കുക.
+
+കുറിപ്പ്: Supabase Project URL, public key എന്നിവ നിങ്ങൾ ചേർക്കുന്നതുവരെ Cloud login പ്രവർത്തിക്കില്ല. ഇത് ഒരു configuration ഘട്ടമാണ്; ഈ ZIP-ൽ നിങ്ങളുടെ വ്യക്തിഗത Supabase project-ലേക്ക് കണക്റ്റ് ചെയ്തിട്ടില്ല.
